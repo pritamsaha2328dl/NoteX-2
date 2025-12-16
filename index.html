@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Note App</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            /* Dynamic Variables */
+            --primary-color: #0040ff; 
+            --dark-color: #002db3;
+            --light-bg-color: #eef2ff;
+            --main-font: 'Poppins', sans-serif;
+
+            /* Static Variables */
+            --white: #ffffff;
+            --text-dark: #1a1a1a;
+            --text-gray: #555555;
+            --bg-gray: #f4f7fa; 
+            --error-red: #d32f2f;
+            --success-green: #00c853;
+            --gold-lock: #ffc107;
+            --shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            --card-shadow: 0 10px 25px rgba(0, 64, 255, 0.08);
+            --anim-duration: 0.35s; 
+            --ease: cubic-bezier(0.25, 0.8, 0.25, 1);
+            
+            /* Status Bar Safe Area */
+            --safe-top: 45px; 
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: var(--main-font); -webkit-tap-highlight-color: transparent; }
+        html, body { height: 100%; width: 100%; background-color: #f4f7fa; overflow: hidden; }
+        body { display: flex; justify-content: center; }
+
+        .app-container {
+            width: 100%; max-width: 480px; height: 100%;
+            background-color: var(--bg-gray); position: relative;
+            display: flex; flex-direction: column;
+            box-shadow: 0 0 30px rgba(0,0,0,0.1); overflow: hidden; 
+            transform: translateZ(0);
+        }
+
+        .scroll-area::-webkit-scrollbar { display: none; }
+        .scroll-area { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* --- Toast Notification --- */
+        #toast {
+            position: absolute; top: -80px; left: 50%; transform: translateX(-50%);
+            background-color: var(--success-green); color: white;
+            padding: 12px 25px; border-radius: 30px; font-weight: 600; font-size: 0.9rem;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2); z-index: 10001; 
+            display: flex; align-items: center; gap: 10px; width: max-content;
+            transition: top 0.4s var(--ease);
+        }
+        #toast.show { top: calc(var(--safe-top) + 20px); }
+
+        /* --- App Lock Screen --- */
+        #app-lock-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: var(--bg-gray); z-index: 9999; display: none;
+            flex-direction: column; justify-content: center; align-items: center;
+            padding: 20px;
+            padding-top: var(--safe-top); 
+        }
+        
+        /* --- Main Content Area --- */
+        #main-content {
+            flex: 1; height: 100%; display: none; flex-direction: column;
+            background-color: var(--bg-gray); 
+            position: relative; overflow: hidden;
+        }
+
+        .page-section {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: var(--bg-gray); overflow: hidden; flex-direction: column; 
+            display: none; 
+        }
+        .page-section.active { display: flex; z-index: 10; }
+        
+        #notes-page { overflow-y: auto; }
+
+        /* --- TRASH PAGE --- */
+        #trash-page {
+            display: flex; flex-direction: column;
+            position: fixed; top: 0; left: 0; 
+            width: 100%; height: 100%;
+            background-color: var(--bg-gray); 
+            z-index: 4000; 
+            transform: translateY(100%); 
+            transition: transform var(--anim-duration) var(--ease);
+            will-change: transform;
+            overflow: hidden;
+        }
+        #trash-page.open { transform: translateY(0); }
+        #trash-list { overflow-y: auto; padding-bottom: 100px; }
+
+        /* --- EDITOR PAGE --- */
+        #editor-page { 
+            display: flex; flex-direction: column;
+            position: fixed; top: 0; left: 0; 
+            width: 100%; height: 100%;
+            background-color: var(--white); z-index: 4500; 
+            transform: translate3d(100%, 0, 0); 
+            transition: transform var(--anim-duration) var(--ease);
+            will-change: transform;
+        }
+        #editor-page.open { transform: translate3d(0, 0, 0); }
+
+        /* --- Headers --- */
+        .search-header, .page-header {
+            background: var(--white); 
+            padding: var(--safe-top) 20px 25px 20px;
+            border-radius: 0 0 25px 25px; box-shadow: var(--shadow);
+            margin-bottom: 25px; position: sticky; top: 0; z-index: 100; flex-shrink: 0;
+            display: flex; align-items: center; gap: 15px; 
+        }
+        
+        .search-header { flex-direction: column; align-items: flex-start; gap: 15px; }
+        .header-top-row { width: 100%; display: flex; justify-content: space-between; align-items: center; }
+        .app-title { font-size: 1.8rem; font-weight: 700; color: var(--text-dark); letter-spacing: -0.5px; }
+        
+        .page-header { justify-content: space-between; }
+        .header-left { display: flex; align-items: center; }
+        .header-title { font-size: 1.2rem; font-weight: 600; margin-left: 15px; color: var(--text-dark); }
+
+        .search-box { position: relative; width: 100%; }
+        .search-box i { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--primary-color); }
+        
+        /* FIX: Standard Input, no special onclick handlers */
+        .search-box input {
+            width: 100%; padding: 15px 15px 15px 45px; background: var(--white);
+            border-radius: 16px; font-size: 1rem; color: var(--text-dark); border: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05); transition: box-shadow 0.3s;
+        }
+        .search-box input:focus { outline: none; box-shadow: 0 6px 20px rgba(0,0,0,0.08); }
+
+        .menu-btn, .back-btn, .check-btn {
+            width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+            border-radius: 14px; font-size: 1.2rem;
+            cursor: pointer; border: 1px solid transparent; box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+            transition: transform 0.2s;
+        }
+        .menu-btn { background: var(--primary-color); color: var(--white); }
+        .back-btn { background: var(--white); color: var(--text-dark); border: 1px solid #f0f0f0; }
+        .check-btn { background: var(--white); color: var(--text-gray); border: 1px solid #f0f0f0; }
+        .check-btn.active { background: var(--primary-color); color: white; }
+        .menu-btn:active, .back-btn:active, .check-btn:active { transform: scale(0.92); }
+
+        /* --- Note List Layout --- */
+        .note-list-container { padding: 0 20px 100px 20px; margin-top: 10px; }
+        
+        .note-card {
+            background: var(--white); 
+            margin-bottom: 8px; 
+            padding: 22px 20px;
+            border-radius: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.04);
+            display: flex; align-items: center; border-left: 6px solid var(--primary-color);
+            cursor: pointer; transition: transform 0.2s; position: relative; overflow: hidden;
+            min-height: 90px;
+        }
+        .note-card:active { transform: scale(0.98); }
+        
+        .note-icon-box {
+            width: 50px; height: 50px; 
+            background-color: var(--light-bg-color); color: var(--primary-color);
+            border-radius: 14px; display: flex; align-items: center; justify-content: center;
+            font-size: 1.4rem; margin-right: 18px; flex-shrink: 0; overflow: hidden;
+        }
+        .note-icon-img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .note-content { 
+            flex: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: center; 
+            min-width: 0; padding-right: 35px; 
+        }
+        .note-header-row { display: flex; align-items: center; width: 100%; }
+        
+        .note-title-preview { 
+            font-size: 1.1rem; color: var(--text-dark); font-weight: 600; 
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;
+            padding-right: 5px;
+        }
+        .note-date { font-size: 0.8rem; color: #999; margin-top: 4px; }
+        
+        .note-status-column {
+            position: absolute; right: 15px; top: 50%; transform: translateY(-50%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 8px; z-index: 2;
+        }
+
+        .note-lock-indicator { color: var(--gold-lock); font-size: 1rem; text-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .note-star-indicator { color: #ffc107; font-size: 1rem; }
+
+        /* --- Selection --- */
+        .select-circle {
+            position: absolute; top: 50%; right: 20px; transform: translateY(-50%);
+            width: 24px; height: 24px; border-radius: 50%;
+            border: 2px solid #ccc; background: var(--white);
+            display: none; align-items: center; justify-content: center; z-index: 5;
+        }
+        .selection-active .select-circle { display: flex; }
+        .selection-active .note-status-column { display: none; }
+        .select-circle.selected { background: var(--primary-color); border-color: var(--primary-color); }
+        .select-circle.selected::after { content: '\f00c'; font-family: 'Font Awesome 6 Free'; font-weight: 900; color: white; font-size: 0.8rem; }
+        
+        .bottom-action-bar {
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 80px;
+            background: var(--white); display: none; align-items: center; justify-content: space-around;
+            box-shadow: 0 -5px 20px rgba(0,0,0,0.1); z-index: 600;
+            border-top-left-radius: 25px; border-top-right-radius: 25px;
+        }
+        .bottom-action-bar.show { display: flex; }
+        .action-btn { display: flex; flex-direction: column; align-items: center; color: var(--text-gray); font-size: 0.9rem; font-weight: 600; cursor: pointer; padding: 10px; border-radius: 10px; transition: background 0.2s; }
+        .action-btn:active { background: #f0f0f0; }
+        .action-btn i { font-size: 1.5rem; margin-bottom: 5px; }
+        .action-btn.delete i { color: var(--error-red); }
+        .action-btn.recover i { color: var(--success-green); }
+
+        /* --- Editor --- */
+        .editor-header { 
+            display: flex; align-items: center; justify-content: space-between; 
+            padding: var(--safe-top) 20px 15px 20px;
+            background: var(--white); box-shadow: 0 2px 10px rgba(0,0,0,0.05); 
+        }
+        .header-actions { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding-right: 5px; }
+        .header-actions::-webkit-scrollbar { display: none; }
+        
+        .action-icon-btn {
+            width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            border: 1px solid #e0e0e0; cursor: pointer; font-size: 1.1rem;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            transition: all 0.2s; position: relative;
+            background: var(--white); color: var(--text-dark);
+        }
+        .action-icon-btn:active { transform: scale(0.95); box-shadow: none; }
+        
+        .star-btn.unstarred { color: #ccc; border-color: #eee; box-shadow: none; }
+        .star-btn.starred { color: var(--text-dark); border-color: #000; }
+        .star-btn.unstarred .fa-star::after {
+            content: ''; position: absolute; top: 50%; left: 50%; width: 100%; height: 2px;
+            background: #ccc; transform: translate(-50%, -50%) rotate(-45deg);
+        }
+
+        .lock-btn.unlocked { color: #ccc; border-color: #eee; box-shadow: none; }
+        .lock-btn.locked { color: var(--text-dark); border-color: #000; }
+
+        .save-btn { 
+            background: var(--text-dark); color: var(--white); 
+            font-weight: 600; font-size: 0.8rem; padding: 0 12px; width: auto; border: none;
+        }
+
+        .editor-container { flex: 1; display: flex; flex-direction: column; padding: 25px 20px; overflow: hidden; }
+        .note-title-input { width: 100%; font-size: 1.6rem; font-weight: 700; border: none; outline: none; margin-bottom: 15px; background: transparent; color: var(--text-dark); }
+        .toolbar { display: flex; gap: 10px; padding-bottom: 15px; border-bottom: 1px solid #eee; margin-bottom: 20px; overflow-x: auto; flex-shrink: 0; }
+        
+        .tool-btn { 
+            width: 42px; height: 42px; border-radius: 10px; border: 1px solid #eee; 
+            background: var(--white); color: var(--text-gray); 
+            display: flex; align-items: center; justify-content: center; 
+            font-size: 1rem; flex-shrink: 0; box-shadow: 0 2px 5px rgba(0,0,0,0.02); 
+            transition: all 0.1s ease;
+        }
+        .tool-btn.active { background-color: #000 !important; color: #fff !important; border-color: #000; }
+        
+        .note-body-editor { flex: 1; width: 100%; border: none; outline: none; font-size: 1.15rem; line-height: 1.7; overflow-y: auto; padding-bottom: 50px; color: #333; }
+        .note-body-editor:empty:before { content: 'Start typing...'; color: #ccc; pointer-events: none; display: block;}
+
+        /* --- Bottom FAB --- */
+        .central-fab {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+            width: 70px; height: 70px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-color), var(--dark-color));
+            color: var(--white); box-shadow: 0 10px 25px rgba(0, 64, 255, 0.4); display: flex; align-items: center; justify-content: center;
+            font-size: 2rem; cursor: pointer; pointer-events: auto; transition: transform 0.2s, opacity 0.2s; z-index: 600;
+        }
+        .central-fab:active { transform: translateX(-50%) scale(0.9); }
+        .central-fab.hidden { transform: translateX(-50%) translateY(200%) !important; pointer-events: none; opacity: 0; }
+
+        /* --- Side Menu --- */
+        #side-menu-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2500; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+        #side-menu-overlay.open { opacity: 1; pointer-events: auto; }
+        #side-menu-drawer {
+            position: absolute; top: 0; right: 0; bottom: 0; width: 80%; max-width: 320px; background: var(--white); z-index: 2600;
+            box-shadow: -5px 0 20px rgba(0,0,0,0.1); transform: translateX(100%); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+            display: flex; flex-direction: column; 
+            padding: calc(var(--safe-top) + 20px) 0 20px 0; 
+            border-top-left-radius: 30px; border-bottom-left-radius: 30px;
+            will-change: transform;
+        }
+        #side-menu-drawer.open { transform: translateX(0); }
+        
+        .menu-heading { font-size: 1.6rem; font-weight: 700; color: var(--primary-color); margin: 0 20px 25px 20px; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; }
+
+        .menu-item { 
+            margin: 0 20px 10px 20px; padding: 12px 18px; 
+            display: flex; align-items: center; 
+            color: var(--text-dark); font-weight: 600; cursor: pointer; 
+            border: 1px solid transparent; border-radius: 18px; background: #fff; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            transition: all 0.2s; 
+        }
+        .menu-item:active { transform: scale(0.98); background: #fafafa; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        
+        .menu-icon-box { width: 40px; height: 40px; background-color: var(--primary-color); color: var(--white); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; margin-right: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .menu-footer { margin-top: auto; text-align: center; color: #aaa; font-size: 0.8rem; padding-top: 20px; border-top: 1px solid #f5f5f5; }
+
+        /* --- Modals & Sheets --- */
+        .overlay-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 5500; display: none; align-items: center; justify-content: center; backdrop-filter: blur(2px); }
+        .modal-card { 
+            background: var(--white); width: 85%; max-width: 340px; padding: 30px 25px; 
+            border-radius: 25px; text-align: center; box-shadow: var(--card-shadow);
+            transform: scale(0.9); transition: transform 0.3s; opacity: 0;
+        }
+        .modal-card.open { transform: scale(1); opacity: 1; }
+        
+        #pin-title { font-size: 1.8rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 5px; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-10px); }
+            40%, 80% { transform: translateX(10px); }
+        }
+
+        .modal-display-area { 
+            background: #f0f2f5; padding: 15px; border-radius: 15px; margin-bottom: 20px; 
+            display: flex; justify-content: space-between; align-items: center;
+            border: 2px solid transparent; transition: background-color 0.3s, border-color 0.3s;
+        }
+        .modal-display-area.error {
+            animation: shake 0.4s ease-in-out;
+            border-color: var(--error-red);
+            background-color: #ffebee;
+        }
+        .modal-display-area.error .pin-dot.filled { background-color: var(--error-red); }
+
+        .pin-dots { display: flex; gap: 8px; align-items: center; justify-content: center; flex: 1; }
+        
+        .pin-slot { width: 25px; height: 25px; display: flex; align-items: center; justify-content: center; position: relative; }
+        .pin-dot { width: 14px; height: 14px; border-radius: 50%; background: #ccc; transition: all 0.2s; position: absolute; }
+        .pin-dot.filled { background: var(--primary-color); }
+        
+        .pin-number { font-size: 1.5rem; font-weight: 700; color: var(--text-dark); opacity: 0; transform: scale(0.5); transition: all 0.1s; }
+        .pin-number.visible { opacity: 1; transform: scale(1); }
+
+        .eye-toggle { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; color: #999; cursor: pointer; position: relative; }
+        .eye-icon { position: relative; font-size: 1.3rem; }
+        .eye-icon::after {
+            content: ''; position: absolute; top: 50%; left: 50%; width: 0%; height: 2px;
+            background: #999; transform: translate(-50%, -50%) rotate(-45deg); transition: width 0.3s ease;
+        }
+        .eye-toggle.slashed .eye-icon::after { width: 120%; }
+        
+        .modal-btns { display: flex; gap: 12px; margin-top: 20px; }
+        .btn-cancel { flex: 1; padding: 14px; background: #eee; border: none; border-radius: 14px; color: #555; font-weight: 600; font-size: 1rem; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .btn-confirm, .btn-delete-confirm { flex: 1; padding: 14px; color: white; border: none; border-radius: 14px; font-weight: 600; font-size: 1rem; box-shadow: 0 5px 15px rgba(0,0,0,0.15); }
+        .btn-confirm { background: var(--primary-color); }
+        .btn-delete-confirm { background: var(--error-red); }
+        .btn-cancel:active, .btn-confirm:active { transform: scale(0.97); }
+
+        /* --- Custom Keyboard --- */
+        .custom-keyboard { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; width: 100%; }
+        .key-btn {
+            aspect-ratio: 1.5; border-radius: 12px; background: var(--white); border: 1px solid #eee; 
+            font-size: 1.4rem; font-weight: 600; color: var(--text-dark); display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 3px 0 #e0e0e0; cursor: pointer; user-select: none; transition: all 0.1s;
+        }
+        .key-btn:active { transform: translateY(3px); box-shadow: 0 0 0 #e0e0e0; background: #f9f9f9; }
+        
+        .key-btn.cancel-action { background: var(--primary-color); color: white; border: none; box-shadow: 0 3px 0 var(--dark-color); font-size: 1rem; }
+        .key-btn.cancel-action:active { box-shadow: none; background: var(--dark-color); }
+        .key-btn.backspace-action { color: var(--error-red); background: #fee; border-color: #fcc; }
+
+        /* --- Bottom Sheets --- */
+        .bottom-sheet-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 5100; display: none; opacity: 0; transition: opacity 0.3s; }
+        .bottom-sheet {
+            position: absolute; bottom: 0; left: 0; width: 100%; background: var(--white); z-index: 5200;
+            border-top-left-radius: 30px; border-top-right-radius: 30px; padding: 30px 20px;
+            transform: translateY(100%); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); max-height: 80%; display: flex; flex-direction: column; overflow: hidden;
+            will-change: transform;
+        }
+
+        .color-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-top: 10px; padding-bottom: 20px; overflow-y: auto;}
+        .color-item { 
+            width: 100%; aspect-ratio: 1; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; position: relative;
+            box-shadow: inset -3px -3px 8px rgba(0,0,0,0.2), inset 3px 3px 8px rgba(255,255,255,0.4), 0 5px 10px rgba(0,0,0,0.1); border: 2px solid white;
+        }
+        .color-item i { color: white; font-size: 1.2rem; display: none; text-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+        .color-item.active i { display: block; }
+
+        .note-color-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; padding-bottom: 20px; }
+        .note-color-item { 
+            width: 100%; aspect-ratio: 1.5; border-radius: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+            border: 2px solid transparent; box-shadow: 0 4px 8px rgba(0,0,0,0.1); transition: transform 0.2s;
+        }
+        .note-color-item:active { transform: scale(0.95); }
+        .note-color-item.active { border-color: #000; }
+        .note-color-item i { color: rgba(0,0,0,0.5); display: none; font-size: 1.5rem; }
+        .note-color-item.active i { display: block; }
+
+        .image-sheet-content { overflow-y: auto; flex: 1; padding-bottom: 20px; }
+        .section-title { font-size: 1rem; font-weight: 700; margin: 15px 0 10px; color: var(--primary-color); }
+        .image-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .image-item {
+            width: 100%; aspect-ratio: 1; border-radius: 12px; overflow: hidden; cursor: pointer; border: 2px solid transparent; position: relative; background: #eee;
+        }
+        .image-item img { width: 100%; height: 100%; object-fit: cover; }
+        .image-item.active { border-color: var(--primary-color); }
+        .image-item.active::after {
+            content: '\f00c'; font-family: 'Font Awesome 6 Free'; font-weight: 900; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: var(--primary-color); font-size: 1.5rem; text-shadow: 0 0 5px white;
+        }
+
+        #donate-sheet { background: linear-gradient(to bottom, #ffffff, #f8f9fa); }
+    </style>
+</head>
+<body>
+
+    <!-- APP LOCK SCREEN (Full Screen Overlay) -->
+    <div id="app-lock-screen">
+        <h2 style="color:var(--primary-color);margin-bottom:10px;">Locked</h2>
+        <p style="color:#666;margin-bottom:30px;">Enter App PIN to unlock</p>
+        
+        <div class="modal-display-area" style="width:100%; max-width:300px;">
+            <div class="pin-dots" id="app-lock-dots">
+                <div class="pin-slot"><div class="pin-dot"></div><div class="pin-number"></div></div>
+                <div class="pin-slot"><div class="pin-dot"></div><div class="pin-number"></div></div>
+                <div class="pin-slot"><div class="pin-dot"></div><div class="pin-number"></div></div>
+                <div class="pin-slot"><div class="pin-dot"></div><div class="pin-number"></div></div>
+                <div class="pin-slot"><div class="pin-dot"></div><div class="pin-number"></div></div>
+                <div class="pin-slot"><div class="pin-dot"></div><div class="pin-number"></div></div>
+            </div>
+        </div>
+        
+        <div class="custom-keyboard" style="max-width:300px;">
+            <div class="key-btn" onclick="pressAppLockKey(1)">1</div>
+            <div class="key-btn" onclick="pressAppLockKey(2)">2</div>
+            <div class="key-btn" onclick="pressAppLockKey(3)">3</div>
+            <div class="key-btn" onclick="pressAppLockKey(4)">4</div>
+            <div class="key-btn" onclick="pressAppLockKey(5)">5</div>
+            <div class="key-btn" onclick="pressAppLockKey(6)">6</div>
+            <div class="key-btn" onclick="pressAppLockKey(7)">7</div>
+            <div class="key-btn" onclick="pressAppLockKey(8)">8</div>
+            <div class="key-btn" onclick="pressAppLockKey(9)">9</div>
+            <div class="key-btn" style="visibility:hidden"></div>
+            <div class="key-btn" onclick="pressAppLockKey(0)">0</div>
+            <div class="key-btn backspace-action" onclick="pressAppLockBackspace()"><i class="fas fa-backspace"></i></div>
+        </div>
+    </div>
+
+    <div class="app-container">
+        
+        <!-- Toast -->
+        <div id="toast"><i class="fas fa-check-circle"></i> Saved successfully</div>
+
+        <!-- Main Content -->
+        <div id="main-content">
+            <!-- NOTES PAGE -->
+            <div id="notes-page" class="page-section active">
+                <div class="search-header">
+                    <div class="header-top-row">
+                        <h1 class="app-title">NOTE</h1>
+                        <button class="menu-btn" onclick="openSideMenu()"><i class="fas fa-ellipsis-v"></i></button>
+                    </div>
+                    <div class="search-box">
+                        <i class="fas fa-search"></i>
+                        <!-- Clean Input Tag: No aggressive JS events -->
+                        <input type="text" id="note-search" placeholder="Search notes..." onkeyup="debounceFilterNotes()">
+                    </div>
+                </div>
+                <div class="note-list-container scroll-area" id="notes-list"></div>
+            </div>
+        </div>
+
+        <!-- TRASH PAGE -->
+        <div id="trash-page">
+            <div class="page-header">
+                <div class="header-left">
+                    <div class="back-btn" onclick="closeTrash()"><i class="fas fa-arrow-left"></i></div>
+                    <div class="header-title">Recently Deleted</div>
+                </div>
+                <div class="check-btn" id="trash-check-btn" onclick="toggleTrashSelection()"><i class="fas fa-check"></i></div>
+            </div>
+            <div class="note-list-container scroll-area" id="trash-list"></div>
+            <p id="trash-empty" style="text-align:center;color:#999;margin-top:20px;">Trash is empty</p>
+            <div class="bottom-action-bar" id="trash-action-bar" style="position: absolute;">
+                <div class="action-btn recover" onclick="recoverSelected()"><i class="fas fa-undo"></i><span>Recover</span></div>
+                <div class="action-btn" onclick="toggleTrashSelection()"><i class="fas fa-times"></i><span>Cancel</span></div>
+            </div>
+        </div>
+
+        <!-- EDITOR -->
+        <div id="editor-page">
+            <div class="editor-header">
+                <div class="back-btn" onclick="handleEditorBackBtn()"><i class="fas fa-arrow-left"></i></div>
+                <div class="header-actions">
+                    <button class="action-icon-btn avatar-btn" onclick="openImageSheet()"><i class="fas fa-user-circle"></i></button>
+                    <button class="action-icon-btn color-btn" onclick="openNoteColorSheet()"><i class="fas fa-palette"></i></button>
+                    <button class="action-icon-btn star-btn unstarred" id="editor-star-btn" onclick="toggleNoteStar()"><i class="fas fa-star"></i></button>
+                    <button class="action-icon-btn copy-btn" onclick="copyNote()"><i class="fas fa-copy"></i></button>
+                    <button class="action-icon-btn lock-btn unlocked" id="editor-lock-btn" onclick="toggleNoteLock()"><i class="fas fa-lock"></i></button>
+                    <button class="action-icon-btn save-btn" onclick="saveNote()">Save</button>
+                </div>
+            </div>
+            <div class="editor-container">
+                <input type="text" class="note-title-input" id="editor-title" placeholder="Title">
+                <div class="toolbar">
+                    <button class="tool-btn" id="btn-bold" onmousedown="event.preventDefault(); formatDoc('bold')"><i class="fas fa-bold"></i></button>
+                    <button class="tool-btn" id="btn-italic" onmousedown="event.preventDefault(); formatDoc('italic')"><i class="fas fa-italic"></i></button>
+                    <button class="tool-btn" id="btn-underline" onmousedown="event.preventDefault(); formatDoc('underline')"><i class="fas fa-underline"></i></button>
+                    <button class="tool-btn" id="btn-ul" onmousedown="event.preventDefault(); formatDoc('insertUnorderedList')"><i class="fas fa-list-ul"></i></button>
+                    <button class="tool-btn" id="btn-ol" onmousedown="event.preventDefault(); formatDoc('insertOrderedList')"><i class="fas fa-list-ol"></i></button>
+                </div>
+                <div class="note-body-editor" id="editor-body" contenteditable="true" onkeyup="updateToolbar()" onmouseup="updateToolbar()" onclick="updateToolbar()"></div>
+            </div>
+        </div>
+
+        <!-- SIDE MENU -->
+        <div id="side-menu-overlay" onclick="closeSideMenu()"></div>
+        <div id="side-menu-drawer">
+            <div class="menu-heading">Settings</div>
+
+            <div class="menu-item" onclick="toggleSelectionMode(); closeSideMenu()">
+                <div class="menu-icon-box"><i class="fas fa-check-double"></i></div> Multiple Select
+            </div>
+            <div class="menu-item" onclick="openColorSheet()">
+                <div class="menu-icon-box"><i class="fas fa-palette"></i></div> UI Color
+            </div>
+            <div class="menu-item" onclick="openSecurityMenu('note')">
+                <div class="menu-icon-box"><i class="fas fa-file-alt"></i></div> Lock Note
+            </div>
+            <div class="menu-item" onclick="openSecurityMenu('app')">
+                <div class="menu-icon-box"><i class="fas fa-mobile-alt"></i></div> Lock App
+            </div>
+            <div class="menu-item" onclick="openTrash(); closeSideMenu()">
+                <div class="menu-icon-box"><i class="fas fa-trash-alt"></i></div> Recently Deleted
+            </div>
+            <div class="menu-item" onclick="openDonateSheet()">
+                <div class="menu-icon-box" style="background: linear-gradient(135deg, #ff416c, #ff4b2b);"><i class="fas fa-heart"></i></div> Donate US
+            </div>
+            <div class="menu-footer">App version 3.0.0</div>
+        </div>
+
+        <!-- BOTTOM UI -->
+        <div class="central-fab" id="main-fab" onclick="handleFabClick()"><i class="fas fa-plus"></i></div>
+
+        <div class="bottom-action-bar" id="action-bar">
+            <div class="action-btn delete" onclick="confirmDeleteAction()"><i class="fas fa-trash"></i><span>Delete</span></div>
+            <div class="action-btn" onclick="cancelSelectionMode()"><i class="fas fa-times"></i><span>Cancel</span></div>
+        </div>
+
+        <!-- SHEETS & MODALS -->
+        <div id="color-sheet-overlay" class="bottom-sheet-overlay" onclick="closeColorSheet()">
+            <div id="color-sheet" class="bottom-sheet">
+                <h3 style="text-align:center;margin-bottom:15px;color:var(--text-dark)">Select Theme</h3>
+                <div class="color-grid" id="color-grid"></div>
+            </div>
+        </div>
+
+        <div id="note-color-sheet-overlay" class="bottom-sheet-overlay" onclick="closeNoteColorSheet()">
+            <div id="note-color-sheet" class="bottom-sheet">
+                <h3 style="text-align:center;margin-bottom:15px;color:var(--text-dark)">Note Color</h3>
+                <div class="note-color-grid" id="note-color-grid"></div>
+            </div>
+        </div>
+
+        <div id="image-sheet-overlay" class="bottom-sheet-overlay" onclick="closeImageSheet()">
+            <div id="image-sheet" class="bottom-sheet">
+                <div class="image-sheet-content" id="image-sheet-content"></div>
+            </div>
+        </div>
+
+        <div id="donate-sheet-overlay" class="bottom-sheet-overlay" onclick="closeDonateSheet()">
+            <div id="donate-sheet" class="bottom-sheet" style="text-align:center;">
+                <div style="width:60px; height:60px; background:linear-gradient(135deg, #ff416c, #ff4b2b); border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:1.8rem; margin:0 auto 15px auto; box-shadow:0 5px 15px rgba(255, 65, 108, 0.3);">
+                    <i class="fas fa-heart"></i>
+                </div>
+                <h3 style="margin-bottom:15px; color:var(--text-dark);">Donate US</h3>
+                <p style="color:#666; font-size:0.95rem; margin-bottom:20px; line-height:1.5; padding:0 10px;">
+                    Your small support helps us provide regular updates and improvements to the app.
+                </p>
+                <div style="background:white; width:220px; height:220px; border-radius:15px; box-shadow:0 8px 20px rgba(0,0,0,0.08); display:inline-flex; align-items:center; justify-content:center; margin: 0 auto 20px auto; position:relative; overflow:hidden; border: 2px dashed #eee;">
+                    <i class="fas fa-qrcode" style="font-size:6rem; color:#eee; position:absolute;"></i>
+                    <img src="qr.png" alt="QR Code" style="width:100%; height:100%; object-fit:contain; position:relative; z-index:2;" onerror="this.style.opacity='0'">
+                </div>
+                <p style="color:#888; font-size:0.85rem; line-height:1.4; padding:0 20px;">
+                    Scan this UPI QR code to pay with any UPI payment app
+                </p>
+            </div>
+        </div>
+        
+        <div id="security-sheet-overlay" class="bottom-sheet-overlay" onclick="closeSecuritySheet()">
+            <div id="security-sheet" class="bottom-sheet">
+                <h3 id="sec-sheet-title" style="text-align:center;margin-bottom:20px;color:var(--text-dark)">Security</h3>
+                <div class="menu-item" onclick="initiatePinProcess('create')">
+                    <div class="menu-icon-box" style="background-color: var(--success-green)"><i class="fas fa-plus-circle"></i></div> Create PIN
+                </div>
+                <div class="menu-item" onclick="initiatePinProcess('change')">
+                    <div class="menu-icon-box" style="background-color: var(--primary-color)"><i class="fas fa-key"></i></div> Change PIN
+                </div>
+                <div class="menu-item" style="cursor: default; background: #fff; border:1px solid #eee; box-shadow:none;">
+                    <div class="menu-icon-box" style="background-color: #999"><i class="fas fa-info-circle"></i></div> 
+                    <span id="pin-status-text">Status: Not Set</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="confirm-modal" class="overlay-bg">
+            <div class="modal-card">
+                <h3 style="color:var(--error-red); margin-bottom:10px;">Are you sure?</h3>
+                <p style="color:#666; font-size:0.9rem; margin-bottom:20px;">This action will delete the selected items.</p>
+                <div class="modal-btns">
+                    <button class="btn-cancel" onclick="closeConfirmModal()">Cancel</button>
+                    <button class="btn-delete-confirm" onclick="executeDelete()">Delete</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="pin-modal" class="overlay-bg">
+            <div class="modal-card">
+                <h3 id="pin-title" style="color:var(--primary-color); margin-bottom:10px;">Enter PIN</h3>
+                <p id="pin-subtitle" style="color:#666; font-size:0.8rem; margin-bottom:15px;">Enter your 6-digit security PIN</p>
+                <div class="modal-display-area">
+                    <div class="pin-dots" id="pin-dots">
+                        <div class="pin-slot"><div class="pin-dot"></div><div class="pin-number"></div></div>
+                        <div class="pin-slot"><div class="pin-dot"></div><div class="pin-number"></div></div>
+                        <div class="pin-slot"><div class="pin-dot"></div><div class="pin-number"></div></div>
+                        <div class="pin-slot"><div class="pin-dot"></div><div class="pin-number"></div></div>
+                        <div class="pin-slot"><div class="pin-dot"></div><div class="pin-number"></div></div>
+                        <div class="pin-slot"><div class="pin-dot"></div><div class="pin-number"></div></div>
+                    </div>
+                    <div class="eye-toggle slashed" id="pin-eye" onclick="togglePinVisibility()">
+                        <i class="fas fa-eye eye-icon"></i>
+                    </div>
+                </div>
+                <div class="custom-keyboard">
+                    <div class="key-btn" onclick="pressKey(1)">1</div>
+                    <div class="key-btn" onclick="pressKey(2)">2</div>
+                    <div class="key-btn" onclick="pressKey(3)">3</div>
+                    <div class="key-btn" onclick="pressKey(4)">4</div>
+                    <div class="key-btn" onclick="pressKey(5)">5</div>
+                    <div class="key-btn" onclick="pressKey(6)">6</div>
+                    <div class="key-btn" onclick="pressKey(7)">7</div>
+                    <div class="key-btn" onclick="pressKey(8)">8</div>
+                    <div class="key-btn" onclick="pressKey(9)">9</div>
+                    <div class="key-btn cancel-action" onclick="closePinModalInstant()">Cancel</div>
+                    <div class="key-btn" onclick="pressKey(0)">0</div>
+                    <div class="key-btn backspace-action" onclick="pressBackspace()"><i class="fas fa-backspace"></i></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- DATA & CONFIG ---
+        function safeJSONParse(key, defaultVal) { 
+            try { 
+                const item = localStorage.getItem(key);
+                return item ? JSON.parse(item) : defaultVal; 
+            } catch { return defaultVal; } 
+        }
+        
+        let notes = safeJSONParse('notes', []);
+        if(Array.isArray(notes)) notes = notes.filter(n => n && typeof n === 'object');
+        else notes = [];
+
+        let deletedNotes = safeJSONParse('deletedNotes', []);
+        let userPin = localStorage.getItem('userPin');
+        let appPin = localStorage.getItem('appPin');
+        
+        let currentNoteId = null;
+        let currentImage = null; 
+        let currentColor = null;
+        let isStarred = false;
+        
+        let isSelectionMode = false;
+        let isTrashSelectionMode = false;
+        let selectedIds = new Set();
+        let editorIsDirty = false;
+        let isEditorOpen = false;
+        
+        let pinProcessMode = null; 
+        let currentPinInput = "";
+        let tempPin = null;
+        let pendingCallback = null;
+        let isPinVisible = false;
+        let currentSecurityContext = 'note'; 
+        let searchTimeout = null;
+
+        const avatarSections = [
+            { title: "Demon Slayer Characters", prefix: "img", count: 16 },
+            { title: "Dragon Ball Z Characters", prefix: "drg", count: 8 }
+        ];
+
+        const colors = [
+            { name: 'Blue', primary: '#2962ff', dark: '#0039cb', bg: '#eef2ff' },
+            { name: 'Red', primary: '#ff1744', dark: '#c4001d', bg: '#ffebee' },
+            { name: 'Green', primary: '#00e676', dark: '#00a854', bg: '#e8f5e9' },
+            { name: 'Purple', primary: '#aa00ff', dark: '#7200ca', bg: '#f3e5f5' },
+            { name: 'Orange', primary: '#ff9100', dark: '#c56200', bg: '#fff3e0' },
+            { name: 'Pink', primary: '#f50057', dark: '#bb002f', bg: '#fce4ec' }
+        ];
+
+        const noteColors = [
+            { id: 'default', hex: '#ffffff', border: 'transparent' },
+            { id: 'red', hex: '#ffebee', border: '#ff1744' },
+            { id: 'yellow', hex: '#fffde7', border: '#ffea00' },
+            { id: 'blue', hex: '#e3f2fd', border: '#2962ff' },
+            { id: 'orange', hex: '#fff3e0', border: '#ff9100' },
+            { id: 'green', hex: '#e8f5e9', border: '#00e676' },
+            { id: 'purple', hex: '#f3e5f5', border: '#aa00ff' }
+        ];
+
+        // --- APP STARTUP (INSTANT) ---
+        (function immediateStartup() {
+            const savedColor = localStorage.getItem('themeColor') || 'Blue';
+            applyTheme(savedColor);
+
+            if(localStorage.getItem('appPin')) {
+                // LOCK DETECTED: Show lock screen immediately
+                document.getElementById('app-lock-screen').style.display = 'flex';
+            } else {
+                // NO LOCK: Show app immediately
+                showApp();
+            }
+        })();
+
+        // Event Listeners
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('editor-title').addEventListener('input', () => editorIsDirty = true);
+            document.getElementById('editor-body').addEventListener('input', () => {
+                editorIsDirty = true;
+                const el = document.getElementById('editor-body');
+                if(el.innerHTML === '<br>') el.innerHTML = '';
+            });
+
+            const searchInput = document.getElementById('note-search');
+            const fab = document.getElementById('main-fab');
+            if(searchInput && fab) {
+                // Removed aggressive touchstart listener here to prevent crashing
+                searchInput.addEventListener('focus', () => fab.classList.add('hidden'));
+                searchInput.addEventListener('blur', () => {
+                   if(!isSelectionMode && !document.getElementById('trash-page').classList.contains('open')) {
+                       fab.classList.remove('hidden');
+                   }
+                });
+                
+                // Removed aggressive resize listener here to prevent crashing
+            }
+
+            window.history.replaceState({page: 'home'}, '', '#home');
+            window.addEventListener('popstate', (e) => {
+                if(document.getElementById('security-sheet').style.transform === 'translateY(0px)') { closeSecuritySheet(); return; }
+                if(document.getElementById('donate-sheet-overlay').style.display === 'block') { closeDonateSheet(); return; }
+                if(document.getElementById('image-sheet-overlay').style.display === 'block') { closeImageSheet(); return; } 
+                if(document.getElementById('note-color-sheet-overlay').style.display === 'block') { closeNoteColorSheet(); return; } 
+                if(document.getElementById('color-sheet-overlay').style.display === 'block') { closeColorSheet(); return; }
+                if(isSelectionMode) { cancelSelectionMode(); window.history.pushState({page: 'home'}, '', '#home'); return; }
+                if (isEditorOpen) { saveNote(false, true); closeEditorUI(); } 
+                else if (document.getElementById('trash-page').classList.contains('open')) { closeTrash(); }
+            });
+        });
+
+        // --- APP LOCK LOGIC ---
+        let appLockInput = "";
+        function pressAppLockKey(num) {
+            if(appLockInput.length < 6) {
+                appLockInput += num;
+                updateAppLockDots();
+                if(appLockInput.length === 6) setTimeout(checkAppLockPin, 100);
+            }
+        }
+        function pressAppLockBackspace() {
+            if(appLockInput.length > 0) {
+                appLockInput = appLockInput.slice(0, -1);
+                updateAppLockDots();
+            }
+        }
+        function updateAppLockDots() {
+            const slots = document.getElementById('app-lock-dots').children;
+            for(let i=0; i<6; i++) {
+                const dot = slots[i].querySelector('.pin-dot');
+                if(i < appLockInput.length) dot.classList.add('filled');
+                else dot.classList.remove('filled');
+            }
+        }
+        function checkAppLockPin() {
+            if(appLockInput === localStorage.getItem('appPin')) {
+                document.getElementById('app-lock-screen').style.display = 'none';
+                showApp();
+            } else {
+                const displayArea = document.querySelector('#app-lock-screen .modal-display-area');
+                displayArea.classList.add('error');
+                if(navigator.vibrate) navigator.vibrate(200);
+                setTimeout(() => {
+                    displayArea.classList.remove('error');
+                    appLockInput = "";
+                    updateAppLockDots();
+                }, 400); 
+            }
+        }
+
+        function showApp() {
+            document.getElementById('main-content').style.display = 'flex';
+            renderNotes();
+        }
+
+        // --- EDITOR LOGIC ---
+        function updateToolbar() {
+            const commands = [
+                { id: 'btn-bold', cmd: 'bold' },
+                { id: 'btn-italic', cmd: 'italic' },
+                { id: 'btn-underline', cmd: 'underline' },
+                { id: 'btn-ul', cmd: 'insertUnorderedList' },
+                { id: 'btn-ol', cmd: 'insertOrderedList' }
+            ];
+            commands.forEach(c => {
+                const isActive = document.queryCommandState(c.cmd);
+                const btn = document.getElementById(c.id);
+                if(isActive) btn.classList.add('active'); else btn.classList.remove('active');
+            });
+            const el = document.getElementById('editor-body');
+            if(el.innerHTML === '<br>') el.innerHTML = '';
+        }
+        
+        function formatDoc(cmd, val=null) { 
+            document.getElementById('editor-body').focus(); 
+            document.execCommand(cmd, false, val); 
+            updateToolbar(); 
+        }
+
+        function handleEditorBackBtn() { saveNote(false, true); closeEditorUI(); }
+
+        function openEditor(id) {
+            isEditorOpen = true;
+            editorIsDirty = false;
+            
+            const titleInput = document.getElementById('editor-title');
+            const bodyInput = document.getElementById('editor-body');
+            const lockBtn = document.getElementById('editor-lock-btn');
+            const starBtn = document.getElementById('editor-star-btn');
+            const editorPage = document.getElementById('editor-page');
+            const fab = document.getElementById('main-fab');
+
+            titleInput.value = ''; bodyInput.innerHTML = '';
+            currentImage = null; currentColor = null; isStarred = false;
+            
+            if (id === 'new') {
+                currentNoteId = Date.now();
+                lockBtn.className = 'action-icon-btn lock-btn unlocked';
+                starBtn.className = 'action-icon-btn star-btn unstarred';
+            } else {
+                currentNoteId = id;
+                const note = notes.find(n => n.id === id);
+                if (note) { 
+                    titleInput.value = note.title; 
+                    bodyInput.innerHTML = note.body; 
+                    
+                    if(note.locked) lockBtn.className = 'action-icon-btn lock-btn locked';
+                    else lockBtn.className = 'action-icon-btn lock-btn unlocked';
+                    
+                    if(note.pinned) { isStarred = true; starBtn.className = 'action-icon-btn star-btn starred'; } 
+                    else { isStarred = false; starBtn.className = 'action-icon-btn star-btn unstarred'; }
+
+                    currentImage = note.icon || null;
+                    currentColor = note.color || null;
+                }
+            }
+            
+            updateToolbar(); 
+            fab.classList.add('hidden');
+            editorPage.classList.add('open');
+            window.history.pushState({page: 'editor'}, '', '#editor');
+        }
+
+        function closeEditorUI() {
+            isEditorOpen = false;
+            const editorPage = document.getElementById('editor-page');
+            const fab = document.getElementById('main-fab');
+            editorPage.classList.remove('open');
+            fab.classList.remove('hidden');
+            renderNotes();
+            if(window.location.hash === '#editor') window.history.back();
+        }
+
+        function toggleNoteStar() {
+            isStarred = !isStarred;
+            const starBtn = document.getElementById('editor-star-btn');
+            if(isStarred) starBtn.className = 'action-icon-btn star-btn starred';
+            else starBtn.className = 'action-icon-btn star-btn unstarred';
+            saveNote(false, true);
+        }
+
+        function copyNote() {
+            const title = document.getElementById('editor-title').value;
+            const body = document.getElementById('editor-body').innerText;
+            const textToCopy = `${title}\n\n${body}`;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(textToCopy).then(() => showToast("Note copied successfully")).catch(err => fallbackCopy(textToCopy));
+            } else fallbackCopy(textToCopy);
+        }
+
+        function fallbackCopy(text) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed"; textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.focus(); textArea.select();
+            try { document.execCommand('copy'); showToast("Note copied successfully"); } catch (err) { showToast("Failed to copy", true); }
+            document.body.removeChild(textArea);
+        }
+
+        function saveNote(lock = false, silent = false) {
+            const title = document.getElementById('editor-title').value;
+            const body = document.getElementById('editor-body').innerHTML;
+            const plainText = document.getElementById('editor-body').innerText.trim();
+            
+            if (!title.trim() && !plainText && currentNoteId) { 
+                const exists = notes.find(n => n.id === currentNoteId);
+                if(!exists) { if(!silent) window.history.back(); return; }
+            }
+
+            const existingIndex = notes.findIndex(n => n.id === currentNoteId);
+            let isLocked = lock;
+            if(!lock && existingIndex > -1) {
+                if(notes[existingIndex].locked) isLocked = document.getElementById('editor-lock-btn').classList.contains('locked');
+            } 
+
+            let iconToSave = currentImage || (existingIndex > -1 ? notes[existingIndex].icon : null);
+            let colorToSave = currentColor || (existingIndex > -1 ? notes[existingIndex].color : null);
+            let creationTime = Date.now();
+            if (existingIndex > -1 && notes[existingIndex].createdAt) creationTime = notes[existingIndex].createdAt;
+            else if (existingIndex > -1 && !notes[existingIndex].createdAt) creationTime = notes[existingIndex].id; 
+
+            const noteObj = {
+                id: currentNoteId, title: title, body: body, updatedAt: new Date().toISOString(),
+                createdAt: creationTime, locked: isLocked, icon: iconToSave, color: colorToSave, pinned: isStarred
+            };
+
+            if (existingIndex > -1) notes[existingIndex] = noteObj;
+            else notes.push(noteObj);
+
+            if(notes && Array.isArray(notes)) localStorage.setItem('notes', JSON.stringify(notes));
+            editorIsDirty = false;
+            renderNotes();
+            if(!silent) { showToast('Note saved successfully'); closeEditorUI(); }
+        }
+
+        // --- TRASH ---
+        function openTrash() { 
+            document.getElementById('main-fab').classList.add('hidden'); 
+            document.getElementById('trash-page').classList.add('open');
+            window.history.pushState({page: 'trash'}, '', '#trash');
+            renderTrash();
+        }
+
+        function renderTrash() {
+            const list = document.getElementById('trash-list'); 
+            const empty = document.getElementById('trash-empty'); 
+            list.innerHTML = ''; 
+            if(deletedNotes.length === 0) empty.style.display = 'block';
+            else {
+                empty.style.display = 'none';
+                deletedNotes.forEach(n => { 
+                    const c = createNoteListItem(n); c.style.opacity = '0.7'; 
+                    c.onclick = () => { if(isTrashSelectionMode) toggleTrashItemSelection(n.id, c); };
+                    list.appendChild(c); 
+                }); 
+            }
+        }
+
+        function closeTrash() {
+            if(isTrashSelectionMode) toggleTrashSelection();
+            document.getElementById('trash-page').classList.remove('open');
+            document.getElementById('main-fab').classList.remove('hidden'); 
+            renderNotes();
+            if(window.location.hash === '#trash') window.history.back();
+        }
+
+        function toggleTrashSelection() {
+            isTrashSelectionMode = !isTrashSelectionMode;
+            selectedIds.clear();
+            const btn = document.getElementById('trash-check-btn');
+            const bar = document.getElementById('trash-action-bar');
+            const page = document.getElementById('trash-page');
+            if(isTrashSelectionMode) { btn.classList.add('active'); bar.classList.add('show'); page.classList.add('selection-active'); } 
+            else { btn.classList.remove('active'); bar.classList.remove('show'); page.classList.remove('selection-active'); }
+            renderTrash();
+        }
+
+        function toggleTrashItemSelection(id, element) {
+            if(selectedIds.has(id)) selectedIds.delete(id); else selectedIds.add(id);
+            const circle = element.querySelector('.select-circle');
+            if(selectedIds.has(id)) circle.classList.add('selected'); else circle.classList.remove('selected');
+        }
+
+        function recoverSelected() {
+            if(selectedIds.size === 0) return;
+            const toKeepDeleted = [];
+            deletedNotes.forEach(n => { 
+                if(selectedIds.has(n.id)) notes.push(n);
+                else toKeepDeleted.push(n); 
+            });
+            deletedNotes = toKeepDeleted;
+            localStorage.setItem('notes', JSON.stringify(notes));
+            localStorage.setItem('deletedNotes', JSON.stringify(deletedNotes));
+            showToast("Restored successfully");
+            renderNotes(); renderTrash(); toggleTrashSelection(); 
+        }
+
+        // --- SECURITY ---
+        function openSecurityMenu(type) {
+            closeSideMenu();
+            currentSecurityContext = type;
+            const sheet = document.getElementById('security-sheet');
+            const overlay = document.getElementById('security-sheet-overlay');
+            const title = document.getElementById('sec-sheet-title');
+            const statusTxt = document.getElementById('pin-status-text');
+            
+            title.innerText = type === 'note' ? 'Lock Note' : 'Lock App';
+            const activePin = type === 'note' ? userPin : appPin;
+            if(activePin) statusTxt.innerHTML = "Status: <span style='color:var(--success-green)'>Active</span>";
+            else statusTxt.innerHTML = "Status: <span style='color:#999'>Not Set</span>";
+
+            openBottomSheet(overlay, sheet);
+            window.history.pushState({page: 'security'}, '', '#security');
+        }
+
+        function closeSecuritySheet() {
+            closeBottomSheet(document.getElementById('security-sheet-overlay'), document.getElementById('security-sheet'));
+            window.history.back();
+        }
+
+        function initiatePinProcess(mode, callback = null) {
+            pendingCallback = callback;
+            currentPinInput = "";
+            isPinVisible = false; 
+            
+            const activePin = currentSecurityContext === 'note' ? userPin : appPin;
+            if(mode === 'create' && activePin) { showToast('PIN already exists.', true); return; }
+            if(mode === 'change' && !activePin) { showToast('No PIN set.', true); return; }
+            if(mode === 'lock-note' && !userPin) { showToast('Create PIN first.', true); return; }
+
+            updatePinDots(); updateEyeIcon();
+            const overlay = document.getElementById('pin-modal');
+            const card = overlay.querySelector('.modal-card');
+            overlay.style.display = 'flex';
+            setTimeout(()=> card.classList.add('open'), 10);
+            
+            const title = document.getElementById('pin-title');
+            const sub = document.getElementById('pin-subtitle');
+
+            if(mode === 'create') {
+                pinProcessMode = 'create_1'; title.innerText = "Create PIN"; sub.innerText = "Enter a new 6-digit PIN";
+            } else if (mode === 'change') {
+                pinProcessMode = 'change_auth'; title.innerText = "Verify PIN"; sub.innerText = "Enter current PIN";
+            } else if (mode === 'lock-note') {
+                pinProcessMode = 'auth'; title.innerText = "Lock Note"; sub.innerText = "Enter PIN to lock";
+            } else if (mode === 'open-note') {
+                pinProcessMode = 'auth'; title.innerText = "Locked Note"; sub.innerText = "Enter PIN to unlock"; currentSecurityContext = 'note'; 
+            } else if (mode === 'unlock-toggle') {
+                 pinProcessMode = 'auth'; title.innerText = "Unlock"; sub.innerText = "Enter PIN to remove lock"; currentSecurityContext = 'note';
+            }
+        }
+
+        function closePinModal() {
+            const overlay = document.getElementById('pin-modal');
+            const card = overlay.querySelector('.modal-card');
+            card.classList.remove('open');
+            setTimeout(()=> overlay.style.display = 'none', 300);
+            pendingCallback = null; tempPin = null; currentPinInput = "";
+            
+            if(document.getElementById('security-sheet').style.transform === 'translateY(0px)') {
+                 const activePin = currentSecurityContext === 'note' ? userPin : appPin;
+                 const statusTxt = document.getElementById('pin-status-text');
+                 if(activePin) statusTxt.innerHTML = "Status: <span style='color:var(--success-green)'>Active</span>";
+                 else statusTxt.innerHTML = "Status: <span style='color:#999'>Not Set</span>";
+            }
+        }
+
+        function closePinModalInstant() {
+            const overlay = document.getElementById('pin-modal');
+            const card = overlay.querySelector('.modal-card');
+            card.classList.remove('open'); overlay.style.display = 'none'; 
+            pendingCallback = null; tempPin = null; currentPinInput = "";
+        }
+
+        function togglePinVisibility() { isPinVisible = !isPinVisible; updateEyeIcon(); updatePinDots(); }
+        function updateEyeIcon() { const eye = document.getElementById('pin-eye'); if(isPinVisible) eye.classList.remove('slashed'); else eye.classList.add('slashed'); }
+
+        function pressKey(num) {
+            if(currentPinInput.length < 6) {
+                currentPinInput += num; updatePinDots();
+                if(currentPinInput.length === 6) setTimeout(submitPin, 100);
+            }
+        }
+        
+        function pressBackspace() { if(currentPinInput.length > 0) { currentPinInput = currentPinInput.slice(0, -1); updatePinDots(); } }
+
+        function updatePinDots() {
+            const slots = document.getElementById('pin-dots').children;
+            for(let i=0; i<6; i++) {
+                const dot = slots[i].querySelector('.pin-dot');
+                const num = slots[i].querySelector('.pin-number');
+                dot.style.opacity = '1'; dot.classList.remove('filled'); num.classList.remove('visible'); num.innerText = '';
+                if(i < currentPinInput.length) {
+                    if(isPinVisible) { dot.style.opacity = '0'; num.classList.add('visible'); num.innerText = currentPinInput[i]; } 
+                    else { dot.style.opacity = '1'; dot.classList.add('filled'); }
+                }
+            }
+        }
+
+        function submitPin() {
+            const val = currentPinInput;
+            const title = document.getElementById('pin-title');
+            const sub = document.getElementById('pin-subtitle');
+            let targetPinVar = currentSecurityContext === 'note' ? userPin : appPin;
+
+            if(val.length !== 6) return; 
+
+            if(pinProcessMode === 'create_1') {
+                tempPin = val; pinProcessMode = 'create_2';
+                title.innerText = "Confirm PIN"; sub.innerText = "Enter the PIN again";
+                currentPinInput = ""; updatePinDots();
+            } 
+            else if (pinProcessMode === 'create_2') {
+                if(val === tempPin) {
+                    if(currentSecurityContext === 'note') { userPin = val; localStorage.setItem('userPin', userPin); }
+                    else { appPin = val; localStorage.setItem('appPin', appPin); }
+                    showToast("PIN Created"); closePinModal();
+                } else {
+                    showToast("PINs don't match", true); currentPinInput = ""; updatePinDots();
+                }
+            }
+            else if (pinProcessMode === 'change_auth' || pinProcessMode === 'auth') {
+                if(val === targetPinVar) {
+                    if(pinProcessMode === 'change_auth') {
+                        pinProcessMode = 'create_1'; title.innerText = "New PIN"; sub.innerText = "Enter new 6-digit PIN";
+                        currentPinInput = ""; updatePinDots();
+                    } else {
+                        if(pendingCallback) pendingCallback();
+                        closePinModal();
+                    }
+                } else {
+                    const displayArea = document.querySelector('#pin-modal .modal-display-area');
+                    displayArea.classList.add('error');
+                    if(navigator.vibrate) navigator.vibrate(200);
+                    setTimeout(() => { displayArea.classList.remove('error'); currentPinInput = ""; updatePinDots(); }, 400);
+                }
+            }
+        }
+
+        function toggleNoteLock() {
+            const lockBtn = document.getElementById('editor-lock-btn');
+            currentSecurityContext = 'note';
+            if(lockBtn.classList.contains('locked')) {
+                 initiatePinProcess('unlock-toggle', () => {
+                     lockBtn.classList.remove('locked'); lockBtn.classList.add('unlocked');
+                     saveNote(false, true); showToast("Note Unlocked");
+                 });
+            } else {
+                if(!userPin) { showToast("Please set a PIN in Security first.", true); return; }
+                initiatePinProcess('lock-note', () => {
+                    lockBtn.classList.add('locked'); lockBtn.classList.remove('unlocked');
+                    saveNote(true, true); showToast("Note Locked");
+                });
+            }
+        }
+
+        function handleNoteClick(noteId) {
+            if(isSelectionMode) { toggleItemSelection(noteId, document.querySelector(`.note-card[data-id="${noteId}"]`)); return; }
+            if(isTrashSelectionMode) return; 
+            const note = notes.find(n => n.id === noteId);
+            if(note.locked) {
+                currentSecurityContext = 'note';
+                initiatePinProcess('open-note', () => { openEditor(noteId); });
+            } else openEditor(noteId);
+        }
+
+        // --- AVATAR & COLOR SHEETS ---
+        function openBottomSheet(overlay, sheet) { overlay.style.display = 'block'; void sheet.offsetWidth; overlay.style.opacity = '1'; sheet.style.transform = 'translateY(0)'; }
+        function closeBottomSheet(overlay, sheet) { sheet.style.transform = 'translateY(100%)'; overlay.style.opacity = '0'; setTimeout(() => { overlay.style.display = 'none'; }, 350); }
+
+        function openImageSheet() {
+            const container = document.getElementById('image-sheet-content'); container.innerHTML = '';
+            
+            const noneTitle = document.createElement('div'); noneTitle.className = 'section-title'; noneTitle.innerText = "Default"; container.appendChild(noneTitle);
+            const defItem = document.createElement('div'); defItem.className = 'image-item'; defItem.style.width = '25%'; defItem.style.display = 'flex'; defItem.style.alignItems='center'; defItem.style.justifyContent='center';
+            defItem.innerHTML = '<i class="fas fa-ban" style="font-size:1.5rem;color:#ccc"></i>';
+            if(!currentImage) defItem.classList.add('active');
+            defItem.onclick = () => selectImage(null);
+            container.appendChild(defItem);
+
+            avatarSections.forEach(section => {
+                const title = document.createElement('div'); title.className = 'section-title'; title.innerText = section.title; container.appendChild(title);
+                const grid = document.createElement('div'); grid.className = 'image-grid';
+                for(let i=1; i<=section.count; i++) {
+                    const src = `${section.prefix}${i}.png`;
+                    const item = document.createElement('div'); item.className = 'image-item';
+                    if(currentImage === src) item.classList.add('active');
+                    const img = document.createElement('img'); img.src = src; img.alt = "Avatar";
+                    img.onerror = function() { this.style.display='none'; this.parentNode.style.background='#ddd'; };
+                    item.appendChild(img); item.onclick = () => selectImage(src); grid.appendChild(item);
+                }
+                container.appendChild(grid);
+            });
+            openBottomSheet(document.getElementById('image-sheet-overlay'), document.getElementById('image-sheet'));
+        }
+        function closeImageSheet() { closeBottomSheet(document.getElementById('image-sheet-overlay'), document.getElementById('image-sheet')); }
+        function selectImage(src) { currentImage = src; saveNote(false, true); closeImageSheet(); }
+
+        function openNoteColorSheet() {
+            const grid = document.getElementById('note-color-grid'); grid.innerHTML = '';
+            noteColors.forEach(c => {
+                const item = document.createElement('div'); item.className = 'note-color-item';
+                item.style.backgroundColor = c.hex; item.style.borderColor = c.border === 'transparent' ? '#eee' : c.border;
+                if(currentColor === c.id || (!currentColor && c.id==='default')) item.classList.add('active');
+                item.innerHTML = '<i class="fas fa-check"></i>';
+                item.onclick = () => { currentColor = c.id; saveNote(false, true); closeNoteColorSheet(); };
+                grid.appendChild(item);
+            });
+            openBottomSheet(document.getElementById('note-color-sheet-overlay'), document.getElementById('note-color-sheet'));
+        }
+        function closeNoteColorSheet() { closeBottomSheet(document.getElementById('note-color-sheet-overlay'), document.getElementById('note-color-sheet')); }
+
+        function openColorSheet() { closeSideMenu(); renderColorSheet(); openBottomSheet(document.getElementById('color-sheet-overlay'), document.getElementById('color-sheet')); }
+        function closeColorSheet() { closeBottomSheet(document.getElementById('color-sheet-overlay'), document.getElementById('color-sheet')); }
+        function renderColorSheet() {
+            const grid = document.getElementById('color-grid'); grid.innerHTML = '';
+            const current = localStorage.getItem('themeColor') || 'Blue';
+            colors.forEach(c => {
+                const div = document.createElement('div'); div.className = `color-item ${c.name === current ? 'active' : ''}`;
+                div.style.background = `linear-gradient(135deg, ${c.primary}, ${c.dark})`;
+                div.innerHTML = `<i class="fas fa-check"></i>`;
+                div.onclick = () => { applyTheme(c.name); document.querySelectorAll('.color-item').forEach(el=>el.classList.remove('active')); div.classList.add('active'); };
+                grid.appendChild(div);
+            });
+        }
+        function applyTheme(colorName) {
+            const theme = colors.find(c => c.name === colorName) || colors[0];
+            document.documentElement.style.setProperty('--primary-color', theme.primary);
+            document.documentElement.style.setProperty('--dark-color', theme.dark);
+            document.documentElement.style.setProperty('--light-bg-color', theme.bg);
+            localStorage.setItem('themeColor', colorName);
+        }
+
+        function openDonateSheet() { closeSideMenu(); openBottomSheet(document.getElementById('donate-sheet-overlay'), document.getElementById('donate-sheet')); window.history.pushState({page: 'donate'}, '', '#donate'); }
+        function closeDonateSheet() { closeBottomSheet(document.getElementById('donate-sheet-overlay'), document.getElementById('donate-sheet')); if(window.location.hash === '#donate') window.history.back(); }
+
+        function toggleSelectionMode() {
+            isSelectionMode = !isSelectionMode; selectedIds.clear();
+            const fab = document.getElementById('main-fab'); const bar = document.getElementById('action-bar');
+            if(isSelectionMode) { document.getElementById('notes-page').classList.add('selection-active'); fab.classList.add('hidden'); bar.classList.add('show'); } 
+            else { document.getElementById('notes-page').classList.remove('selection-active'); fab.classList.remove('hidden'); bar.classList.remove('show'); }
+            renderNotes();
+        }
+        function cancelSelectionMode() { if(isSelectionMode) toggleSelectionMode(); }
+        function toggleItemSelection(id, element) {
+            if(selectedIds.has(id)) selectedIds.delete(id); else selectedIds.add(id);
+            const circle = element.querySelector('.select-circle');
+            if(selectedIds.has(id)) circle.classList.add('selected'); else circle.classList.remove('selected');
+        }
+        function confirmDeleteAction() { if(selectedIds.size === 0) return; const modal = document.getElementById('confirm-modal'); modal.style.display = 'flex'; setTimeout(() => modal.querySelector('.modal-card').classList.add('open'), 10); }
+        function closeConfirmModal() { const modal = document.getElementById('confirm-modal'); modal.querySelector('.modal-card').classList.remove('open'); setTimeout(() => modal.style.display = 'none', 300); }
+        function executeDelete() {
+            const toKeep = [];
+            notes.forEach(n => { if(selectedIds.has(n.id)) deletedNotes.unshift(n); else toKeep.push(n); });
+            notes = toKeep; localStorage.setItem('notes', JSON.stringify(notes)); localStorage.setItem('deletedNotes', JSON.stringify(deletedNotes));
+            renderNotes(); closeConfirmModal(); toggleSelectionMode();
+        }
+
+        function createNoteListItem(note) {
+            let iconHtml = '<i class="fas fa-sticky-note"></i>';
+            if(note.icon) iconHtml = `<img src="${note.icon}" class="note-icon-img" onerror="this.style.display='none';this.parentNode.innerHTML='<i class=\'fas fa-sticky-note\'></i>'">`;
+            let indicators = '';
+            if(note.pinned) indicators += '<i class="fas fa-star note-star-indicator"></i>';
+            if(note.locked) indicators += '<span class="note-lock-indicator"><i class="fas fa-lock"></i></span>';
+            let style = '';
+            if(note.color && note.color !== 'default') {
+                const c = noteColors.find(x => x.id === note.color);
+                if(c) style = `background-color: ${c.hex}; border-left-color: ${c.border};`;
+            }
+            const tempDiv = document.createElement('div'); tempDiv.innerHTML = note.title; 
+            const cleanTitle = tempDiv.textContent || tempDiv.innerText || 'Untitled';
+            let dateStr = "";
+            try {
+                const d = new Date(note.updatedAt);
+                if(!isNaN(d.getTime())) dateStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            } catch(e) {}
+            const card = document.createElement('div'); card.className = 'note-card'; card.dataset.id = note.id; card.style.cssText = style;
+            card.innerHTML = `<div class="select-circle ${selectedIds.has(note.id) ? 'selected' : ''}"></div><div class="note-icon-box">${iconHtml}</div><div class="note-content"><div class="note-header-row"><h4 class="note-title-preview">${cleanTitle}</h4></div><p class="note-date">${dateStr}</p></div><div class="note-status-column">${indicators}</div>`;
+            return card;
+        }
+
+        function renderNotes() {
+            const grid = document.getElementById('notes-list'); 
+            if(!grid) return; // Safety check
+            grid.innerHTML = '';
+            const query = document.getElementById('note-search').value.toLowerCase();
+            let filtered = notes.filter(n => {
+                const tDiv = document.createElement('div'); tDiv.innerHTML = n.title + " " + n.body;
+                const txt = tDiv.textContent || tDiv.innerText || "";
+                return txt.toLowerCase().includes(query);
+            });
+            filtered.sort((a, b) => {
+                if (a.pinned !== b.pinned) return (b.pinned === true) - (a.pinned === true); 
+                const timeA = a.createdAt || a.id || 0; const timeB = b.createdAt || b.id || 0;
+                return timeB - timeA; 
+            });
+            if (filtered.length === 0) grid.innerHTML = '<p style="text-align:center;color:#ccc;margin-top:20px;">No notes found.</p>';
+            filtered.forEach(note => {
+                const card = createNoteListItem(note); card.onclick = () => handleNoteClick(note.id);
+                grid.appendChild(card);
+            });
+        }
+        
+        function debounceFilterNotes() { clearTimeout(searchTimeout); searchTimeout = setTimeout(renderNotes, 300); }
+
+        function openSideMenu() { document.getElementById('side-menu-overlay').classList.add('open'); document.getElementById('side-menu-drawer').classList.add('open'); document.getElementById('main-fab').classList.add('hidden'); }
+        function closeSideMenu() { document.getElementById('side-menu-overlay').classList.remove('open'); document.getElementById('side-menu-drawer').classList.remove('open'); if(!isSelectionMode && !isEditorOpen) document.getElementById('main-fab').classList.remove('hidden'); }
+        function handleFabClick() { openEditor('new'); }
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            toast.innerHTML = isError ? `<i class="fas fa-exclamation-circle"></i> ${msg}` : `<i class="fas fa-check-circle"></i> ${msg}`;
+            toast.style.backgroundColor = isError ? 'var(--error-red)' : 'var(--success-green)';
+            toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+    </script>
+</body>
+</html>
